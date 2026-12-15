@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مُترجِم الملفات الأكاديمي الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; color: black !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-white dark:bg-slate-800 shadow-sm no-print">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">📄</span>
+                <h1 class="text-xl font-bold text-blue-600 dark:text-blue-400">مُترجِم الملفات الأكاديمي</h1>
+            </div>
+            <button onclick="toggleDarkMode()" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 text-sm font-semibold hover:opacity-80">
+                🌓 تغيير المظهر
+            </button>
+        </div>
+    </header>
+
+    <!-- Top Ad Placeholder -->
+    <div class="max-w-5xl mx-auto w-full px-4 mt-4 no-print">
+        <div class="w-full h-20 bg-slate-200/60 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex items-center justify-center text-xs text-slate-400">
+            مساحة إعلانية (728x90)
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-5xl mx-auto w-full px-4 py-8 flex-grow">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-6 mb-6 no-print">
+            <!-- Dropzone -->
+            <div id="dropzone" onclick="document.getElementById('fileInput').click()" 
+                 class="border-2 border-dashed border-blue-300 dark:border-blue-700 rounded-xl p-8 text-center cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-700/50 transition">
+                <input type="file" id="fileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleFileSelect(event)">
+                <div class="text-4xl mb-2">📁</div>
+                <p class="font-bold text-lg mb-1" id="fileNameDisplay">اضغط لاختيار ملف أو اسحبه هنا</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">يدعم صيغ: PDF, DOCX, TXT</p>
+            </div>
+
+            <!-- Options -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">لغة الملف الأصلي</label>
+                    <select id="sourceLang" class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+                        <option value="en" selected>الإنجليزية (English)</option>
+                        <option value="ar">العربية (Arabic)</option>
+                        <option value="fr">الفرنسية (French)</option>
+                        <option value="de">الألمانية (German)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">الترجمة إلى</label>
+                    <select id="targetLang" class="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700">
+                        <option value="ar" selected>العربية (Arabic)</option>
+                        <option value="en">الإنجليزية (English)</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button id="translateBtn" onclick="startTranslation()" 
+                            class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow transition disabled:opacity-50">
+                        🚀 ترجم الملف الآن
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div id="progressContainer" class="hidden mt-6">
+                <div class="flex justify-between text-sm font-semibold mb-1">
+                    <span id="statusText">جاري قراءة الملف...</span>
+                    <span id="percentText">0%</span>
+                </div>
+                <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5">
+                    <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Area -->
+        <div id="resultSection" class="hidden bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-6">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-4 border-b border-slate-200 dark:border-slate-700 no-print">
+                <h2 class="text-lg font-bold">نتيجة الترجمة</h2>
+                <div class="flex gap-2">
+                    <button onclick="copyText()" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 rounded-lg text-sm font-semibold">
+                        📋 نسخ النص
+                    </button>
+                    <button onclick="downloadTXT()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold">
+                        ⬇️ تحميل TXT
+                    </button>
+                    <button onclick="window.print()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold">
+                        🖨️ حفظ كـ PDF
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="no-print">
+                    <h3 class="text-sm font-bold text-slate-500 mb-2">النص الأصلي</h3>
+                    <textarea id="originalText" readonly class="w-full h-96 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm resize-none" dir="auto"></textarea>
+                </div>
+                <div class="col-span-1 md:col-span-1">
+                    <h3 class="text-sm font-bold text-blue-600 mb-2 no-print">النص المترجم</h3>
+                    <div id="translatedOutput" class="w-full min-h-[24rem] max-h-96 overflow-y-auto p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-base leading-relaxed whitespace-pre-wrap print:max-h-none print:border-none print:p-0" dir="auto"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-400 no-print">
+        مُترجِم الملفات الأكاديمي الذكي - مجاني للطلاب 🎓
+    </footer>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        let selectedFile = null;
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-blue-600'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-blue-600'));
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-blue-600');
+            if (e.dataTransfer.files.length) {
+                selectedFile = e.dataTransfer.files[0];
+                document.getElementById('fileNameDisplay').textContent = `تم اختيار: ${selectedFile.name}`;
+            }
+        });
+
+        function handleFileSelect(event) {
+            if (event.target.files.length) {
+                selectedFile = event.target.files[0];
+                document.getElementById('fileNameDisplay').textContent = `تم اختيار: ${selectedFile.name}`;
+            }
+        }
+
+        function updateProgress(percent, text) {
+            document.getElementById('progressContainer').classList.remove('hidden');
+            document.getElementById('progressBar').style.width = `${percent}%`;
+            document.getElementById('percentText').textContent = `${percent}%`;
+            if (text) document.getElementById('statusText').textContent = text;
+        }
+
+        async function extractText(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext === 'txt') {
+                return await file.text();
+            } else if (ext === 'docx') {
+                const arrayBuffer = await file.arrayBuffer();
+                const result = await mammoth.extractRawText({ arrayBuffer });
+                return result.value;
+            } else if (ext === 'pdf') {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = '';
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const content = await page.getTextContent();
+                    fullText += content.items.map(item => item.str).join(' ') + '\n\n';
+                }
+                return fullText;
+            } else {
+                throw new Error('صيغة الملف غير مدعومة');
+            }
+        }
+
+        function chunkText(text, maxLength = 3500) {
+            const paragraphs = text.split(/\n\s*\n/);
+            const chunks = [];
+            let current = '';
+            for (const p of paragraphs) {
+                if ((current + '\n\n' + p).length > maxLength) {
+                    if (current) chunks.push(current.trim());
+                    current = p;
+                } else {
+                    current += (current ? '\n\n' : '') + p;
+                }
+            }
+            if (current) chunks.push(current.trim());
+            return chunks;
+        }
+
+        // الاتصال بدالة السيرفر الآمنة بدلاً من وضع المفتاح هنا
+        async function translateChunk(text, from, to) {
+            const res = await fetch('/.netlify/functions/translate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text, from, to })
+            });
+
+            const data = await res.json();
+            if (!res.ok || data.error) throw new Error(data.error || 'فشل الاتصال بالسيرفر');
+            return data.translatedText;
+        }
+
+        async function startTranslation() {
+            if (!selectedFile) return alert('يرجى اختيار ملف أولاً!');
+            const btn = document.getElementById('translateBtn');
+            btn.disabled = true;
+
+            try {
+                updateProgress(10, 'جاري استخراج النص من الملف...');
+                const rawText = await extractText(selectedFile);
+                if (!rawText.trim()) throw new Error('الملف فارغ أو عبارة عن صور ممسوحة ضوئياً.');
+
+                document.getElementById('originalText').value = rawText;
+                const chunks = chunkText(rawText);
+                const from = document.getElementById('sourceLang').value;
+                const to = document.getElementById('targetLang').value;
+
+                let translatedFull = '';
+                document.getElementById('translatedOutput').textContent = '';
+
+                for (let i = 0; i < chunks.length; i++) {
+                    const progress = 15 + Math.round(((i + 1) / chunks.length) * 85);
+                    updateProgress(progress, `جاري ترجمة الجزء ${i + 1} من ${chunks.length}...`);
+                    const translatedPart = await translateChunk(chunks[i], from, to);
+                    translatedFull += translatedPart + '\n\n';
+                    document.getElementById('translatedOutput').textContent = translatedFull.trim();
+                    document.getElementById('resultSection').classList.remove('hidden');
+                }
+                updateProgress(100, 'تمت الترجمة بنجاح! ✅');
+            } catch (err) {
+                alert('حدث خطأ: ' + err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function copyText() {
+            navigator.clipboard.writeText(document.getElementById('translatedOutput').textContent);
+            alert('تم نسخ النص المترجم!');
+        }
+
+        function downloadTXT() {
+            const text = document.getElementById('translatedOutput').textContent;
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'translated_document.txt';
+            link.click();
+        }
+    </script>
+</body>
+</html>
